@@ -1,0 +1,5 @@
+_backup-original/
+node_modules/
+# Exported personal data
+gigtax-backup-*.json
+gigtax-records*.csv

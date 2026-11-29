@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'">
+<title>GigTax Pro</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#22C55E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GigTax Pro">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="app">
+
+<section id="page-welcome" class="hidden">
+  <div class="hero"><div class="hero-icon">💰📍</div><h1>GigTax Pro</h1><p class="grey">Track miles, income and expenses. Estimate your taxes.</p></div>
+  <form class="card" id="welcome-form">
+    <label>Your name (optional)<input type="text" id="welcome-name" maxlength="60" autocomplete="given-name"></label>
+    <button class="btn btn-green">Get started →</button>
+    <p class="grey small center">No account or password. Your data stays on this device.</p>
+  </form>
+</section>
+
+<section id="page-home" class="hidden">
+  <div class="header"><div><p>Hello,</p><h2 id="user-name">there 👋</h2></div><button class="icon-btn" data-action="theme" aria-label="Toggle theme">🌓</button></div>
+  <div class="card warn hidden" id="warning"></div>
+  <div class="card tax-card">
+    <div class="tax-label">Still to set aside for 2026</div>
+    <div class="tax-amount" id="home-tax">—</div>
+    <div class="tax-sub" id="home-due"></div>
+    <p class="grey small" id="home-note"></p>
+    <button class="btn btn-green" data-page="shift">▶ Start shift</button>
+  </div>
+  <div class="grid">
+    <div class="mini"><span>Gig income</span><b id="home-income"></b><span>2026</span></div>
+    <div class="mini"><span>Business miles</span><b id="home-miles"></b><span id="home-miles-ded"></span></div>
+    <div class="mini"><span>Expenses</span><b id="home-exp"></b><span id="home-exp-ded"></span></div>
+  </div>
+  <div class="card hidden" id="install-card"><b>📱 Install GigTax Pro</b><button class="btn btn-green" data-action="install">Install app</button></div>
+  <div class="card"><b>📄 Export for tax time</b>
+    <button class="btn btn-green" data-action="report">Print report / save as PDF</button>
+    <button class="btn btn-dark" data-action="csv">Download CSV (all records)</button>
+  </div>
+  <div class="card"><b>🔔 Payment reminders</b>
+    <p class="grey small">Adds the estimated tax due dates to your calendar.</p>
+    <button class="btn btn-green" data-action="calendar">Download calendar file</button>
+  </div>
+  <div class="card"><b>💾 Backup</b>
+    <p class="grey small">Clearing browser data deletes your records, so back up often. Receipt photos are not included.</p>
+    <button class="btn btn-green" data-action="backup">Download backup</button>
+    <button class="btn btn-dark" data-action="restore">Restore from backup</button>
+    <input type="file" id="restore-file" aria-label="Backup file" accept="application/json,.json" class="hidden">
+    <button class="btn btn-red" data-action="erase">Erase all data</button>
+  </div>
+</section>
+
+<section id="page-shift" class="hidden">
+  <div class="header"><div><p>Shift</p><h2>Track your miles</h2></div><button class="icon-btn" data-action="theme" aria-label="Toggle theme">🌓</button></div>
+  <div class="card">
+    <label>Platform<select id="shift-platform"><option>Uber</option><option>Lyft</option><option>Amazon Flex</option><option>DoorDash</option><option>Instacart</option><option>Other</option></select></label>
+    <p class="center" id="gps-status">GPS: not started</p>
+    <p class="grey small center">Keep this app open with the screen on. A web app cannot reliably track while you use another app. If you do, enter odometer miles below.</p>
+  </div>
+  <div class="grid two"><div class="mini"><span>Shift miles</span><b id="shift-miles">0.00 mi</b></div><div class="mini"><span>Time</span><b id="shift-time">00:00:00</b></div></div>
+  <div class="card">
+    <button class="btn btn-green" id="gps-start" data-action="gps-start">📍 Start tracking</button>
+    <button class="btn btn-dark" data-action="gps-pause">⏸ Pause</button>
+    <button class="btn btn-red" data-action="gps-end">■ End shift and save</button>
+  </div>
+  <form class="card" id="trip-form"><b>Add or edit a trip</b>
+    <label>Date<input type="date" name="date" required></label>
+    <label>Business miles<input type="number" name="miles" min="0.01" max="2000" step="0.01" required></label>
+    <label>Business purpose<input type="text" name="purpose" maxlength="120" required placeholder="e.g. deliveries"></label>
+    <button class="btn btn-green">Save trip</button>
+  </form>
+  <div class="card"><b>Mileage log</b><div id="trip-list"></div></div>
+</section>
+
+<section id="page-income" class="hidden">
+  <div class="header"><div><p>Income</p><h2>Gig earnings</h2></div><button class="icon-btn" data-action="theme" aria-label="Toggle theme">🌓</button></div>
+  <form class="card" id="income-form"><b>Add or edit income</b>
+    <label>Date<input type="date" name="date" required></label>
+    <label>Amount before any tax<input type="number" name="amount" min="0.01" step="0.01" required></label>
+    <label>Source<select name="source"><option>Uber</option><option>Lyft</option><option>Amazon Flex</option><option>DoorDash</option><option>Instacart</option><option>Cash</option><option>Other</option></select></label>
+    <label class="check"><input type="checkbox" name="isTip"> This amount is tips</label>
+    <button class="btn btn-green">Save income</button>
+  </form>
+  <p class="grey small pad">Enter W-2 pay on the Taxes tab.</p>
+  <div class="card"><b>Income records</b><div id="income-list"></div></div>
+</section>
+
+<section id="page-expenses" class="hidden">
+  <div class="header"><div><p>Expenses</p><h2>Business costs</h2></div><button class="icon-btn" data-action="theme" aria-label="Toggle theme">🌓</button></div>
+  <form class="card" id="expense-form"><b>Add or edit an expense</b>
+    <label>Date<input type="date" name="date" required></label>
+    <label>Total amount paid<input type="number" name="amount" min="0.01" step="0.01" required></label>
+    <label>Category<select name="category">
+      <option value="toll">🛣️ Toll</option><option value="parking">🅿️ Parking</option><option value="phone">📱 Phone bill</option>
+      <option value="supplies">📦 Supplies</option><option value="fees">🏷️ Platform fees</option><option value="gas">⛽ Gas</option>
+      <option value="repair">🔧 Repair / maintenance</option><option value="carwash">🧼 Car wash</option><option value="insurance">🛡️ Car insurance</option>
+      <option value="other">Other business cost</option></select></label>
+    <label>Note<input type="text" name="note" maxlength="120"></label>
+    <label>Receipt photo (optional)<input type="file" name="photo" accept="image/*" capture="environment"></label>
+    <button class="btn btn-green">Save expense</button>
+  </form>
+  <form class="card" id="vehicle-form"><b>Deduction settings</b>
+    <label>Vehicle method<select name="vehicleMethod"><option value="standard">Standard mileage rate</option><option value="actual">Actual vehicle expenses</option></select></label>
+    <label>Business use of car, % (actual method)<input type="number" name="businessUsePct" min="0" max="100" step="1" placeholder="100"></label>
+    <label>Business use of phone, %<input type="number" name="phonePct" min="0" max="100" step="1" placeholder="50"></label>
+    <p class="grey small">With the standard rate, gas, repairs, car washes and insurance are recorded but not deducted. IRS rules limit switching methods. The actual method here does not calculate depreciation or lease costs.</p>
+  </form>
+  <div class="card"><b>Expense records</b><div id="expense-list"></div></div>
+</section>
+
+<section id="page-taxes" class="hidden">
+  <div class="header"><div><p>Taxes</p><h2>2026 estimate</h2></div><button class="icon-btn" data-action="theme" aria-label="Toggle theme">🌓</button></div>
+  <form class="card" id="profile-form"><b>Your tax profile</b>
+    <label>Filing status<select name="status"><option value="single">Single</option><option value="mfj">Married filing jointly</option><option value="hoh">Head of household</option></select></label>
+    <label>State you live in<select name="state"><option value="">Choose a state…</option></select></label>
+    <label>Local income tax rate, % (city or county)<input type="number" name="localRate" min="0" max="10" step="0.001" placeholder="0"></label>
+    <label>Dependents<input type="number" name="dependents" min="0" max="20" step="1" placeholder="0"></label>
+    <h3>Your W-2 job (expected full-year totals)</h3>
+    <label>Federal taxable wages (box 1)<input type="number" name="w2Wages" min="0" step="0.01" placeholder="0"></label>
+    <label>Social Security wages (box 3), if different<input type="number" name="w2SsWages" min="0" step="0.01"></label>
+    <label>Federal tax withheld (box 2)<input type="number" name="fedWithheld" min="0" step="0.01" placeholder="0"></label>
+    <label>State + local tax withheld<input type="number" name="stateWithheld" min="0" step="0.01" placeholder="0"></label>
+    <label>Qualified W-2 tips<input type="number" name="w2Tips" min="0" step="0.01" placeholder="0"></label>
+    <label>Qualified overtime premium (the extra "half" only)<input type="number" name="overtimePremium" min="0" step="0.01" placeholder="0"></label>
+    <h3>Other</h3>
+    <label>Other taxable income, including a spouse's pay<input type="number" name="otherIncome" min="0" step="0.01" placeholder="0"></label>
+    <label>Last year's total federal tax (for safe harbor)<input type="number" name="priorYearTax" min="0" step="0.01"></label>
+    <label class="check"><input type="checkbox" name="priorAgiOver150k"> Last year's AGI was over $150,000</label>
+  </form>
+  <div class="card"><b>Estimate</b><div id="tax-result"></div></div>
+  <form class="card" id="payment-form"><b>Record an estimated tax payment</b>
+    <label>Date paid<input type="date" name="date" required></label>
+    <label>Amount<input type="number" name="amount" min="0.01" step="0.01" required></label>
+    <label>Paid to<select name="agency"><option value="federal">IRS (federal)</option><option value="state">State / local</option></select></label>
+    <label>For which due date<select name="quarter"></select></label>
+    <button class="btn btn-green">Save payment</button>
+  </form>
+  <div class="card"><b>2026 estimated tax schedule</b><div id="quarter-list"></div><div id="payment-list"></div></div>
+  <p class="grey small pad">Estimate only, not tax advice. It leaves out tax credits (including the child tax credit and earned income credit), itemized deductions, retirement and health insurance deductions, and some state rules. Check results with a tax professional or official IRS and state instructions.</p>
+</section>
+
+</main>
+
+<section id="report"></section>
+
+<nav class="tabbar hidden" id="tabbar">
+  <button class="tab" data-page="home"><span>🏠</span>Home</button>
+  <button class="tab" data-page="shift"><span>🚗</span>Shift</button>
+  <button class="tab" data-page="income"><span>💰</span>Income</button>
+  <button class="tab" data-page="expenses"><span>🧾</span>Expenses</button>
+  <button class="tab" data-page="taxes"><span>📊</span>Taxes</button>
+</nav>
+
+<script src="tax-data.js"></script>
+<script src="tax-engine.js"></script>
+<script src="gps.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
