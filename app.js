@@ -502,6 +502,7 @@ function init() {
       pauseGPS();
       localStorage.removeItem(SHIFT_KEY);
       localStorage.removeItem(ODOMETER_KEY);
+      localStorage.removeItem('gigtax_platform');
       await Store.erase();
       location.reload();
     }
@@ -525,6 +526,12 @@ function init() {
     if (hiddenAt && Date.now() - hiddenAt > 30000) { shift.interrupted = true; saveShift(); drawShift(); }
     keepAwake();
   });
+
+  // Remember the last platform chosen. A shift in progress overrides it below.
+  const platform = $('shift-platform');
+  const lastPlatform = localStorage.getItem('gigtax_platform');
+  if ([...platform.options].some((o) => o.value === lastPlatform)) platform.value = lastPlatform;
+  platform.addEventListener('change', () => localStorage.setItem('gigtax_platform', platform.value));
 
   restoreShift();
   restoreOdometer();
