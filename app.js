@@ -125,7 +125,7 @@ function fillList(id, type, build) {
 }
 
 function renderLists() {
-  fillList('trip-list', 'trip', (r) => recordRow(r, r.purpose || 'Trip', r.miles.toFixed(2) + ' mi', 'trip-form'));
+  fillList('trip-list', 'trip', (r) => recordRow(r, (r.purpose || 'Trip') + (r.odoStart != null ? ' • odometer ' + r.odoStart + ' → ' + r.odoEnd : ''), r.miles.toFixed(2) + ' mi', 'trip-form'));
   fillList('income-list', 'income', (r) => recordRow(r, r.source + (r.isTip ? ' (tips)' : ''), money(r.amount), 'income-form'));
   fillList('expense-list', 'expense', (r) => recordRow(r, (CATEGORY[r.category] || r.category) + (r.note ? ' – ' + r.note : ''), money(r.amount), 'expense-form'));
   fillList('payment-list', 'payment', (r) => recordRow(r, r.quarter + ' ' + r.agency + ' payment', money(r.amount)));
@@ -194,6 +194,11 @@ function onRecordForm(formId, type, read) {
     const old = data.records.find((r) => r.id === editing[formId]);
     const record = Object.assign({}, old, { id: old ? old.id : Store.newId(), type, date: form.elements.date.value }, read(form.elements));
     const value = type === 'trip' ? record.miles : record.amount;
+    // Hand-edited miles no longer match the stored odometer readings.
+    if (type === 'trip' && record.odoStart != null && Gps.odometerMiles(record.odoStart, record.odoEnd) !== record.miles) {
+      delete record.odoStart;
+      delete record.odoEnd;
+    }
     if (!(value > 0) || !record.date) { alert('Enter a date and a number greater than zero.'); return; }
     if (record.date > today()) { alert('The date cannot be in the future.'); return; }
 
@@ -235,7 +240,7 @@ let shift = null, watchId = null, timer = null, wakeLock = null;
 const elapsedMs = () => shift ? shift.elapsed + (shift.runningSince ? Date.now() - shift.runningSince : 0) : 0;
 
 function saveShift() {
-  if (shift) localStorage.setItem(SHIFT_KEY, JSON.stringify({ date: shift.date, platform: shift.platform, miles: shift.track.miles, gaps: shift.track.gaps, elapsed: elapsedMs() }));
+  if (shift) localStorage.setItem(SHIFT_KEY, JSON.stringify({ date: shift.date, platform: shift.platform, miles: shift.track.miles, gaps: shift.track.gaps, elapsed: elapsedMs(), running: Boolean(shift.runningSince), interrupted: shift.interrupted }));
   else localStorage.removeItem(SHIFT_KEY);
 }
 
@@ -245,6 +250,8 @@ function restoreShift() {
     if (!s) return;
     shift = { date: s.date, platform: s.platform, elapsed: s.elapsed, runningSince: null, track: Gps.newTrack(s.miles) };
     shift.track.gaps = s.gaps;
+    // Still "running" when saved means the app was closed in the middle of tracking.
+    shift.interrupted = Boolean(s.interrupted || s.running || s.gaps);
     $('shift-platform').value = s.platform;
     drawShift('GPS: paused. Tap Start to resume.');
   } catch (e) { localStorage.removeItem(SHIFT_KEY); }
@@ -255,6 +262,7 @@ function drawShift(status) {
   $('shift-time').textContent = [Math.floor(secs / 3600), Math.floor(secs / 60) % 60, secs % 60].map((n) => String(n).padStart(2, '0')).join(':');
   $('shift-miles').textContent = (shift ? shift.track.miles : 0).toFixed(2) + ' mi';
   if (status) $('gps-status').textContent = status;
+  $('gps-warning').classList.toggle('hidden', !(shift && shift.interrupted));
   $('gps-start').textContent = shift && !shift.runningSince ? '▶ Resume tracking' : '📍 Start tracking';
 }
 
@@ -265,6 +273,7 @@ async function keepAwake() {
 function startGPS() {
   if (!navigator.geolocation) { alert('GPS is not supported on this device.'); return; }
   if (watchId !== null) return; // already tracking
+  if (odometer) { alert('An odometer shift is in progress. Finish or cancel it first, so miles are not counted twice.'); return; }
   if (!shift) shift = { date: today(), platform: $('shift-platform').value, elapsed: 0, runningSince: null, track: Gps.newTrack() };
   shift.runningSince = Date.now();
   shift.track.anchor = null; // do not count distance travelled while paused
@@ -272,6 +281,7 @@ function startGPS() {
   watchId = navigator.geolocation.watchPosition((pos) => {
     const c = pos.coords;
     Gps.addFix(shift.track, { lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, time: pos.timestamp });
+    if (shift.track.gaps) shift.interrupted = true;
     saveShift();
     const gaps = shift.track.gaps ? ' • ' + shift.track.gaps + ' gap(s) not counted' : '';
     drawShift('GPS: tracking (±' + Math.round(c.accuracy) + ' m)' + gaps);
@@ -301,12 +311,66 @@ function endShift() {
   if (!shift) { alert('No shift in progress.'); return; }
   pauseGPS();
   const miles = Math.round(shift.track.miles * 100) / 100;
-  if (!confirm(miles > 0 ? 'End shift and save ' + miles + ' miles?' : 'No miles were recorded. Discard this shift?')) return;
+  const caution = shift.interrupted ? 'Tracking was interrupted, so miles are probably missing. ' : '';
+  if (!confirm(caution + (miles > 0 ? 'End shift and save ' + miles + ' miles?' : 'No miles were recorded. Discard this shift?'))) return;
   const finished = shift;
   shift = null;
   saveShift();
   drawShift('GPS: not started');
   if (miles > 0) upsert({ id: Store.newId(), type: 'trip', date: finished.date, miles, purpose: finished.platform + ' shift (GPS)' });
+}
+
+// ---------- odometer shift ----------
+// Only the starting reading is needed while driving, so the app can safely be closed.
+const ODOMETER_KEY = 'gigtax_odometer';
+let odometer = null;
+
+function restoreOdometer() {
+  try { odometer = JSON.parse(localStorage.getItem(ODOMETER_KEY)); } catch (e) { odometer = null; }
+  drawOdometer();
+}
+
+function setOdometer(value) {
+  odometer = value;
+  try {
+    if (value) localStorage.setItem(ODOMETER_KEY, JSON.stringify(value));
+    else localStorage.removeItem(ODOMETER_KEY);
+  } catch (e) { alert('Could not save the starting reading. Write it down.'); }
+  $('odometer-form').reset();
+  drawOdometer();
+}
+
+function drawOdometer() {
+  const active = Boolean(odometer);
+  $('odo-status').textContent = active ? odometer.platform + ' shift started ' + niceDate(odometer.date) + ' at ' + odometer.start : '';
+  $('odo-status').classList.toggle('hidden', !active);
+  $('odo-start-label').classList.toggle('hidden', active);
+  $('odo-end-label').classList.toggle('hidden', !active);
+  $('odo-cancel').classList.toggle('hidden', !active);
+  $('odo-submit').textContent = active ? 'End shift and save miles' : 'Start odometer shift';
+}
+
+function submitOdometer(event) {
+  event.preventDefault();
+  const fields = event.target.elements;
+  if (!odometer) {
+    if (shift) { alert('A GPS shift is in progress. End it first, so miles are not counted twice.'); return; }
+    const start = fields.start.value;
+    if (start === '' || !(Number(start) >= 0)) { alert('Enter the starting odometer reading.'); return; }
+    setOdometer({ date: today(), platform: $('shift-platform').value, start: Number(start) });
+    return;
+  }
+  const end = fields.end.value;
+  const miles = Gps.odometerMiles(odometer.start, end);
+  if (miles === null) { alert('The ending reading must be higher than ' + odometer.start + ', by no more than 2,000 miles.'); return; }
+  if (!confirm('Save ' + miles + ' business miles?')) return;
+  const finished = odometer;
+  setOdometer(null);
+  upsert({ id: Store.newId(), type: 'trip', date: finished.date, miles, purpose: finished.platform + ' shift (odometer)', odoStart: finished.start, odoEnd: Number(end) });
+}
+
+function cancelOdometer() {
+  if (confirm('Discard this odometer shift? No miles will be saved.')) setOdometer(null);
 }
 
 // ---------- exports ----------
@@ -326,13 +390,13 @@ function csvCell(value) {
 }
 
 function exportCSV() {
-  const rows = [['Date', 'Type', 'Detail', 'Note', 'Miles', 'Amount', 'Deductible']];
+  const rows = [['Date', 'Type', 'Detail', 'Note', 'Miles', 'Amount', 'Deductible', 'Odometer start', 'Odometer end']];
   [...data.records].sort((a, b) => a.date.localeCompare(b.date)).forEach((r) => {
     let deductible = '';
     if (r.type === 'expense') deductible = TaxEngine.deductibleAmount(r, Object.assign({ vehicleMethod: 'standard', businessUsePct: 100, phonePct: 50 }, cleanSettings())).toFixed(2);
     if (r.type === 'trip' && data.profile.vehicleMethod !== 'actual' && TaxEngine.mileageRate(r.date)) deductible = (r.miles * TaxEngine.mileageRate(r.date)).toFixed(2);
     const detail = r.source || CATEGORY[r.category] || r.purpose || [r.quarter, r.agency].join(' ');
-    rows.push([r.date, r.type + (r.isTip ? ' (tip)' : ''), detail, r.note || '', r.miles ?? '', r.amount ?? '', deductible]);
+    rows.push([r.date, r.type + (r.isTip ? ' (tip)' : ''), detail, r.note || '', r.miles ?? '', r.amount ?? '', deductible, r.odoStart ?? '', r.odoEnd ?? '']);
   });
   download('gigtax-records.csv', 'text/csv', rows.map((r) => r.map(csvCell).join(',')).join('\r\n'));
 }
@@ -426,6 +490,7 @@ function init() {
     'gps-start': startGPS,
     'gps-pause': pauseGPS,
     'gps-end': endShift,
+    'odo-cancel': cancelOdometer,
     report: printReport,
     csv: exportCSV,
     calendar: downloadCalendar,
@@ -436,6 +501,7 @@ function init() {
       if (!confirm('Permanently erase all records and receipts on this device?')) return;
       pauseGPS();
       localStorage.removeItem(SHIFT_KEY);
+      localStorage.removeItem(ODOMETER_KEY);
       await Store.erase();
       location.reload();
     }
@@ -448,10 +514,20 @@ function init() {
   });
   $('restore-file').addEventListener('change', (e) => { if (e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value = ''; });
 
-  // The screen wake lock is released whenever the app is hidden.
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && watchId !== null) keepAwake(); });
+  $('odometer-form').addEventListener('submit', submitOdometer);
+
+  // Hidden for more than 30 seconds while tracking counts as an interruption.
+  // The screen wake lock is also released whenever the app is hidden.
+  let hiddenAt = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); if (shift) saveShift(); return; }
+    if (watchId === null) return;
+    if (hiddenAt && Date.now() - hiddenAt > 30000) { shift.interrupted = true; saveShift(); drawShift(); }
+    keepAwake();
+  });
 
   restoreShift();
+  restoreOdometer();
   render();
   showPage(data.started ? 'home' : 'welcome');
 

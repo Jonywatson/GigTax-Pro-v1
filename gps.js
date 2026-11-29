@@ -35,7 +35,14 @@
     return track;
   }
 
-  const api = { haversine, newTrack, addFix };
+  // Miles between two odometer readings, or null if they cannot be right.
+  function odometerMiles(start, end) {
+    if (start === '' || end === '' || start == null || end == null) return null;
+    const miles = Math.round((Number(end) - Number(start)) * 100) / 100;
+    return Number(start) >= 0 && miles > 0 && miles <= 2000 ? miles : null;
+  }
+
+  const api = { haversine, newTrack, addFix, odometerMiles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Gps = api;
 })(this);

@@ -7,7 +7,8 @@ A web app for people with gig work and W-2 jobs. It logs miles, income and expen
 ## Features
 
 - Dated records for trips, income, expenses (with receipt photos) and estimated payments
-- GPS mileage tracking while the app is open
+- GPS mileage tracking while the app is open, with a warning if it is interrupted
+- Odometer mode (start and end readings) for shifts spent in other apps
 - Federal estimate: self-employment tax, W-2 income, withholding, QBI, tips and overtime deductions, safe harbor
 - State estimate for all 50 states and DC, plus an optional local rate
 - CSV export, printable report, calendar reminders, backup and restore

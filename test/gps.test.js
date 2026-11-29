@@ -39,3 +39,11 @@ test('a long signal gap is reported, not counted', () => {
   assert.strictEqual(track.miles, 0);
   assert.strictEqual(track.gaps, 1);
 });
+
+test('odometer readings give miles, and bad readings are rejected', () => {
+  assert.strictEqual(Gps.odometerMiles(12000.4, 12057.9), 57.5);
+  assert.strictEqual(Gps.odometerMiles(0, '12.3'), 12.3);
+  for (const [start, end] of [[100, 100], [100, 90], [100, ''], ['', 100], [100, 5000], [-5, 10], [100, 'abc']]) {
+    assert.strictEqual(Gps.odometerMiles(start, end), null, start + ' to ' + end);
+  }
+});
