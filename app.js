@@ -152,6 +152,7 @@ function showPage(page) {
   document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('hidden', s.id !== 'page-' + page));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.page === page));
   $('tabbar').classList.toggle('hidden', page === 'welcome');
+  refreshDates();
   window.scrollTo(0, 0);
 }
 
@@ -201,8 +202,21 @@ function resetForm(form) {
   delete editing[form.id];
   form.reset();
   form.elements.date.value = today();
+  form.dataset.defaultDate = today();
   const button = form.querySelector('.btn');
   if (button.dataset.label) button.textContent = button.dataset.label;
+}
+
+// Moves untouched dates forward when the day changes while the app stays open.
+// Dates the user picked, and records being edited, are left alone.
+function refreshDates() {
+  for (const id of ['trip-form', 'income-form', 'expense-form', 'payment-form']) {
+    const form = $(id);
+    const field = form.elements.date;
+    if (editing[id] || (field.value && field.value !== form.dataset.defaultDate)) continue;
+    field.value = today();
+    form.dataset.defaultDate = today();
+  }
 }
 
 function deleteRecord(r) {
@@ -587,6 +601,8 @@ function init() {
   let hiddenAt = null;
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); if (shift) saveShift(); return; }
+    refreshDates();
+    render(); // due dates and warnings also depend on today
     if (watchId === null) return;
     if (hiddenAt && Date.now() - hiddenAt > 30000) { shift.interrupted = true; saveShift(); drawShift(); }
     keepAwake();
@@ -597,6 +613,8 @@ function init() {
   const lastPlatform = localStorage.getItem('gigtax_platform');
   if ([...platform.options].some((o) => o.value === lastPlatform)) platform.value = lastPlatform;
   platform.addEventListener('change', () => localStorage.setItem('gigtax_platform', platform.value));
+
+  setInterval(refreshDates, 60000);
 
   restoreShift();
   restoreOdometer();
