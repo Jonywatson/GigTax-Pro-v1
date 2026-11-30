@@ -69,8 +69,10 @@
   </div>
   <div class="grid two"><div class="mini"><span>Shift miles</span><b id="shift-miles">0.00 mi</b></div><div class="mini"><span>Time</span><b id="shift-time">00:00:00</b></div></div>
   <div class="card">
+    <label>Dash odometer at start (optional, to check GPS)<input type="number" id="check-start" min="0" step="0.1" inputmode="decimal"></label>
     <button class="btn btn-green" id="gps-start" data-action="gps-start">📍 Start tracking</button>
     <button class="btn btn-dark" data-action="gps-pause">⏸ Pause</button>
+    <label>Dash odometer at end (optional, enter before ending)<input type="number" id="check-end" min="0" step="0.1" inputmode="decimal"></label>
     <button class="btn btn-red" data-action="gps-end">■ End shift and save</button>
   </div>
   <form class="card" id="odometer-form"><b>🔢 Odometer mode</b>
@@ -114,7 +116,16 @@
       <option value="repair">🔧 Repair / maintenance</option><option value="carwash">🧼 Car wash</option><option value="insurance">🛡️ Car insurance</option>
       <option value="other">Other business cost</option></select></label>
     <label>Note<input type="text" name="note" maxlength="120"></label>
-    <label>Receipt photo (optional)<input type="file" name="photo" accept="image/*" capture="environment"></label>
+    <label>Receipt photo (optional)</label>
+    <button type="button" class="btn btn-dark" data-action="photo-camera">📷 Take a photo</button>
+    <button type="button" class="btn btn-dark" data-action="photo-pick">🖼️ Upload from phone</button>
+    <input type="file" id="photo-camera" accept="image/*" capture="environment" class="hidden" aria-label="Take a receipt photo">
+    <input type="file" id="photo-pick" accept="image/*" class="hidden" aria-label="Upload a receipt photo">
+    <div id="photo-preview" class="hidden">
+      <img alt="Selected receipt">
+      <p class="small green">Photo attached. Tap Save expense to keep it.</p>
+      <button type="button" class="link" data-action="photo-remove">Remove photo</button>
+    </div>
     <button class="btn btn-green">Save expense</button>
   </form>
   <form class="card" id="vehicle-form"><b>Deduction settings</b>

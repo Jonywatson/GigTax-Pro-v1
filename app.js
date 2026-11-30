@@ -124,8 +124,16 @@ function fillList(id, type, build) {
   $(id).replaceChildren(...(records.length ? records.map(build) : [el('p', 'grey small', 'Nothing recorded yet.')]));
 }
 
+function odometerNote(r) {
+  if (r.odoStart != null) return ' • odometer ' + r.odoStart + ' → ' + r.odoEnd;
+  const dash = Gps.odometerMiles(r.checkStart, r.checkEnd);
+  if (dash !== null) return ' • odometer ' + r.checkStart + ' → ' + r.checkEnd + ': dash ' + dash + ' mi, GPS ' + r.gpsMiles + ' mi';
+  if (r.checkStart != null) return ' • odometer start ' + r.checkStart;
+  return r.checkEnd != null ? ' • odometer end ' + r.checkEnd : '';
+}
+
 function renderLists() {
-  fillList('trip-list', 'trip', (r) => recordRow(r, (r.purpose || 'Trip') + (r.odoStart != null ? ' • odometer ' + r.odoStart + ' → ' + r.odoEnd : ''), r.miles.toFixed(2) + ' mi', 'trip-form'));
+  fillList('trip-list', 'trip', (r) => recordRow(r, (r.purpose || 'Trip') + odometerNote(r), r.miles.toFixed(2) + ' mi', 'trip-form'));
   fillList('income-list', 'income', (r) => recordRow(r, r.source + (r.isTip ? ' (tips)' : ''), money(r.amount), 'income-form'));
   fillList('expense-list', 'expense', (r) => recordRow(r, (CATEGORY[r.category] || r.category) + (r.note ? ' – ' + r.note : ''), money(r.amount), 'expense-form'));
   fillList('payment-list', 'payment', (r) => recordRow(r, r.quarter + ' ' + r.agency + ' payment', money(r.amount)));
@@ -152,10 +160,34 @@ function toggleTheme() {
   localStorage.setItem('gigtax_theme', light ? 'light' : 'dark');
 }
 
+// ---------- receipt photo waiting to be saved ----------
+let pendingPhoto = null;
+
+function setPendingPhoto(file) {
+  const box = $('photo-preview');
+  const img = box.querySelector('img');
+  if (img.src) URL.revokeObjectURL(img.src);
+  pendingPhoto = file || null;
+  if (pendingPhoto) img.src = URL.createObjectURL(pendingPhoto);
+  else img.removeAttribute('src');
+  box.classList.toggle('hidden', !pendingPhoto);
+}
+
+function bindPhotoInputs() {
+  for (const id of ['photo-camera', 'photo-pick']) {
+    $(id).addEventListener('change', (e) => {
+      if (e.target.files[0]) setPendingPhoto(e.target.files[0]);
+      e.target.value = ''; // lets the same picture be chosen again
+    });
+  }
+  $('expense-form').addEventListener('reset', () => setPendingPhoto(null));
+}
+
 // ---------- records ----------
 function startEdit(formId, r) {
   const form = $(formId);
   editing[formId] = r.id;
+  if (formId === 'expense-form') setPendingPhoto(null);
   for (const field of form.elements) {
     if (!field.name || field.type === 'file') continue;
     if (field.type === 'checkbox') field.checked = Boolean(r[field.name]);
@@ -202,7 +234,7 @@ function onRecordForm(formId, type, read) {
     if (!(value > 0) || !record.date) { alert('Enter a date and a number greater than zero.'); return; }
     if (record.date > today()) { alert('The date cannot be in the future.'); return; }
 
-    const photo = form.elements.photo && form.elements.photo.files[0];
+    const photo = formId === 'expense-form' ? pendingPhoto : null;
     const button = form.querySelector('.btn');
     button.disabled = true; // stops double-tap duplicates
     if (photo) {
@@ -240,7 +272,7 @@ let shift = null, watchId = null, timer = null, wakeLock = null;
 const elapsedMs = () => shift ? shift.elapsed + (shift.runningSince ? Date.now() - shift.runningSince : 0) : 0;
 
 function saveShift() {
-  if (shift) localStorage.setItem(SHIFT_KEY, JSON.stringify({ date: shift.date, platform: shift.platform, miles: shift.track.miles, gaps: shift.track.gaps, elapsed: elapsedMs(), running: Boolean(shift.runningSince), interrupted: shift.interrupted }));
+  if (shift) localStorage.setItem(SHIFT_KEY, JSON.stringify({ date: shift.date, platform: shift.platform, miles: shift.track.miles, gaps: shift.track.gaps, elapsed: elapsedMs(), running: Boolean(shift.runningSince), interrupted: shift.interrupted, checkStart: shift.checkStart, checkEnd: shift.checkEnd }));
   else localStorage.removeItem(SHIFT_KEY);
 }
 
@@ -253,6 +285,10 @@ function restoreShift() {
     // Still "running" when saved means the app was closed in the middle of tracking.
     shift.interrupted = Boolean(s.interrupted || s.running || s.gaps);
     $('shift-platform').value = s.platform;
+    shift.checkStart = s.checkStart;
+    shift.checkEnd = s.checkEnd;
+    $('check-start').value = s.checkStart ?? '';
+    $('check-end').value = s.checkEnd ?? '';
     drawShift('GPS: paused. Tap Start to resume.');
   } catch (e) { localStorage.removeItem(SHIFT_KEY); }
 }
@@ -263,7 +299,9 @@ function drawShift(status) {
   $('shift-miles').textContent = (shift ? shift.track.miles : 0).toFixed(2) + ' mi';
   if (status) $('gps-status').textContent = status;
   $('gps-warning').classList.toggle('hidden', !(shift && shift.interrupted));
-  $('gps-start').textContent = shift && !shift.runningSince ? '▶ Resume tracking' : '📍 Start tracking';
+  const tracking = watchId !== null;
+  $('gps-start').disabled = tracking;
+  $('gps-start').textContent = tracking ? '📡 Tracking…' : shift ? '▶ Resume tracking' : '📍 Start tracking';
 }
 
 async function keepAwake() {
@@ -276,6 +314,7 @@ function startGPS() {
   if (odometer) { alert('An odometer shift is in progress. Finish or cancel it first, so miles are not counted twice.'); return; }
   if (!shift) shift = { date: today(), platform: $('shift-platform').value, elapsed: 0, runningSince: null, track: Gps.newTrack() };
   shift.runningSince = Date.now();
+  readCheckFields();
   shift.track.anchor = null; // do not count distance travelled while paused
   shift.track.lastSeen = null;
   watchId = navigator.geolocation.watchPosition((pos) => {
@@ -307,17 +346,37 @@ function pauseGPS() {
   drawShift('GPS: paused');
 }
 
+// Optional dash readings, stored beside the GPS miles as a check.
+function readCheckFields() {
+  if (!shift) return;
+  for (const [id, key] of [['check-start', 'checkStart'], ['check-end', 'checkEnd']]) {
+    const value = $(id).value;
+    shift[key] = value !== '' && Number(value) >= 0 ? Number(value) : undefined;
+  }
+  saveShift();
+}
+
 function endShift() {
   if (!shift) { alert('No shift in progress.'); return; }
+  readCheckFields();
+  const { checkStart, checkEnd } = shift;
+  const dash = Gps.odometerMiles(checkStart, checkEnd);
+  if (checkStart !== undefined && checkEnd !== undefined && dash === null) {
+    alert('Check the odometer readings: the end must be higher than the start, by no more than 2,000 miles. Or clear the end reading.');
+    return;
+  }
   pauseGPS();
   const miles = Math.round(shift.track.miles * 100) / 100;
   const caution = shift.interrupted ? 'Tracking was interrupted, so miles are probably missing. ' : '';
-  if (!confirm(caution + (miles > 0 ? 'End shift and save ' + miles + ' miles?' : 'No miles were recorded. Discard this shift?'))) return;
+  const compare = dash === null ? '' : ' (Dash odometer: ' + dash + ' miles.)';
+  if (!confirm(caution + (miles > 0 ? 'End shift and save ' + miles + ' miles?' : 'No miles were recorded. Discard this shift?') + compare)) return;
   const finished = shift;
   shift = null;
   saveShift();
+  $('check-start').value = '';
+  $('check-end').value = '';
   drawShift('GPS: not started');
-  if (miles > 0) upsert({ id: Store.newId(), type: 'trip', date: finished.date, miles, purpose: finished.platform + ' shift (GPS)' });
+  if (miles > 0) upsert({ id: Store.newId(), type: 'trip', date: finished.date, miles, purpose: finished.platform + ' shift (GPS)', gpsMiles: miles, checkStart, checkEnd });
 }
 
 // ---------- odometer shift ----------
@@ -390,13 +449,13 @@ function csvCell(value) {
 }
 
 function exportCSV() {
-  const rows = [['Date', 'Type', 'Detail', 'Note', 'Miles', 'Amount', 'Deductible', 'Odometer start', 'Odometer end']];
+  const rows = [['Date', 'Type', 'Detail', 'Note', 'Miles', 'Amount', 'Deductible', 'Odometer start', 'Odometer end', 'GPS miles']];
   [...data.records].sort((a, b) => a.date.localeCompare(b.date)).forEach((r) => {
     let deductible = '';
     if (r.type === 'expense') deductible = TaxEngine.deductibleAmount(r, Object.assign({ vehicleMethod: 'standard', businessUsePct: 100, phonePct: 50 }, cleanSettings())).toFixed(2);
     if (r.type === 'trip' && data.profile.vehicleMethod !== 'actual' && TaxEngine.mileageRate(r.date)) deductible = (r.miles * TaxEngine.mileageRate(r.date)).toFixed(2);
     const detail = r.source || CATEGORY[r.category] || r.purpose || [r.quarter, r.agency].join(' ');
-    rows.push([r.date, r.type + (r.isTip ? ' (tip)' : ''), detail, r.note || '', r.miles ?? '', r.amount ?? '', deductible, r.odoStart ?? '', r.odoEnd ?? '']);
+    rows.push([r.date, r.type + (r.isTip ? ' (tip)' : ''), detail, r.note || '', r.miles ?? '', r.amount ?? '', deductible, r.odoStart ?? r.checkStart ?? '', r.odoEnd ?? r.checkEnd ?? '', r.gpsMiles ?? '']);
   });
   download('gigtax-records.csv', 'text/csv', rows.map((r) => r.map(csvCell).join(',')).join('\r\n'));
 }
@@ -468,6 +527,7 @@ function init() {
 
   bindSettingsForm('profile-form');
   bindSettingsForm('vehicle-form');
+  bindPhotoInputs();
 
   onRecordForm('trip-form', 'trip', (f) => ({ miles: Number(f.miles.value), purpose: f.purpose.value.trim() }));
   onRecordForm('income-form', 'income', (f) => ({ amount: Number(f.amount.value), source: f.source.value, isTip: f.isTip.checked }));
@@ -491,6 +551,9 @@ function init() {
     'gps-pause': pauseGPS,
     'gps-end': endShift,
     'odo-cancel': cancelOdometer,
+    'photo-camera': () => $('photo-camera').click(),
+    'photo-pick': () => $('photo-pick').click(),
+    'photo-remove': () => setPendingPhoto(null),
     report: printReport,
     csv: exportCSV,
     calendar: downloadCalendar,
@@ -516,6 +579,8 @@ function init() {
   $('restore-file').addEventListener('change', (e) => { if (e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value = ''; });
 
   $('odometer-form').addEventListener('submit', submitOdometer);
+  $('check-start').addEventListener('input', readCheckFields);
+  $('check-end').addEventListener('input', readCheckFields);
 
   // Hidden for more than 30 seconds while tracking counts as an interruption.
   // The screen wake lock is also released whenever the app is hidden.

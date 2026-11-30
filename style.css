@@ -77,3 +77,5 @@ body.light-mode .record { border-bottom-color:#F3F4F6; }
 /* Keep native date pickers visible in both themes */
 input, select { color-scheme:dark; }
 body.light-mode input, body.light-mode select { color-scheme:light; }
+.btn:disabled { opacity:.55; cursor:default; }
+#photo-preview img { width:100%; max-height:220px; object-fit:contain; border-radius:14px; margin-top:10px; }
