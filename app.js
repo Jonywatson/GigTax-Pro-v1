@@ -40,6 +40,28 @@ function currentEstimate() {
 
 const nextDue = () => TaxData.ESTIMATED_DUE_DATES.find((q) => q.due >= today());
 
+// ---------- backup ----------
+const BACKUP_REMINDER_DAYS = 3; // remind when the last backup is older than this
+
+const daysSince = (iso) => Math.round((new Date(today() + 'T12:00:00') - new Date(iso + 'T12:00:00')) / 86400000);
+
+function renderBackupStatus() {
+  const last = /^\d{4}-\d{2}-\d{2}$/.test(data.lastBackup) ? data.lastBackup : null;
+  const due = data.records.length > 0 && (!last || daysSince(last) > BACKUP_REMINDER_DAYS);
+  $('backup-reminder').classList.toggle('hidden', !due);
+  $('backup-reminder-text').textContent = last
+    ? 'Your last backup was ' + daysSince(last) + ' days ago. Back up so you do not lose records.'
+    : 'You have not backed up these records yet. Clearing browser data would delete them.';
+  $('last-backup').textContent = last ? 'Last backup: ' + niceDate(last) : 'No backup yet.';
+}
+
+function downloadBackup() {
+  if (Store.readFailed) { alert('Saved data could not be read, so there is nothing safe to back up.'); return; }
+  data.lastBackup = today();
+  download('gigtax-backup-' + today() + '.json', 'application/json', JSON.stringify(data, null, 2));
+  persist();
+}
+
 // ---------- rendering ----------
 function render() {
   const { sum, netProfit, est, fedPaid, statePaid } = currentEstimate();
@@ -67,6 +89,7 @@ function render() {
   renderResult(sum, netProfit, est, fedPaid, statePaid);
   renderLists();
   renderQuarters();
+  renderBackupStatus();
 }
 
 function renderResult(sum, netProfit, est, fedPaid, statePaid) {
@@ -572,7 +595,7 @@ function init() {
     csv: exportCSV,
     calendar: downloadCalendar,
     install: () => { if (installPrompt) installPrompt.prompt(); installPrompt = null; $('install-card').classList.add('hidden'); },
-    backup: () => download('gigtax-backup-' + today() + '.json', 'application/json', JSON.stringify(data, null, 2)),
+    backup: downloadBackup,
     restore: () => $('restore-file').click(),
     erase: async () => {
       if (!confirm('Permanently erase all records and receipts on this device?')) return;

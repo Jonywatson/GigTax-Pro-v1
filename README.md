@@ -12,7 +12,7 @@ A web app for people with gig work and W-2 jobs. It logs miles, income and expen
 - Optional dash readings on GPS shifts, to compare against GPS miles
 - Federal estimate: self-employment tax, W-2 income, withholding, QBI, tips and overtime deductions, safe harbor
 - State estimate for all 50 states and DC, plus an optional local rate
-- CSV export, printable report, calendar reminders, backup and restore
+- CSV export, printable report, calendar reminders, backup and restore, with a reminder when a backup is overdue
 
 All data stays in the browser. There is no server and no account.
 

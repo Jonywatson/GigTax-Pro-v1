@@ -29,6 +29,10 @@
 <section id="page-home" class="hidden">
   <div class="header"><div><p>Hello,</p><h2 id="user-name">there 👋</h2></div><button class="icon-btn" data-action="theme" aria-label="Toggle theme">🌓</button></div>
   <div class="card warn hidden" id="warning"></div>
+  <div class="card warn hidden" id="backup-reminder">
+    <span id="backup-reminder-text"></span>
+    <button type="button" class="btn btn-green" data-action="backup">💾 Download backup now</button>
+  </div>
   <div class="card tax-card">
     <div class="tax-label">Still to set aside for 2026</div>
     <div class="tax-amount" id="home-tax">—</div>
@@ -52,6 +56,7 @@
   </div>
   <div class="card"><b>💾 Backup</b>
     <p class="grey small">Clearing browser data deletes your records, so back up often. Receipt photos are not included.</p>
+    <p class="small" id="last-backup"></p>
     <button class="btn btn-green" data-action="backup">Download backup</button>
     <button class="btn btn-dark" data-action="restore">Restore from backup</button>
     <input type="file" id="restore-file" aria-label="Backup file" accept="application/json,.json" class="hidden">
