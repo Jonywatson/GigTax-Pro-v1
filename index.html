@@ -68,7 +68,7 @@
   <div class="header"><div><p>Shift</p><h2>Track your miles</h2></div><button class="icon-btn" data-action="theme" aria-label="Toggle theme">🌓</button></div>
   <div class="card warn hidden" id="gps-warning" role="alert">⚠️ GPS tracking was interrupted, so miles are probably missing. Check this shift against your odometer, then edit the trip in the mileage log.</div>
   <div class="card">
-    <label>Platform<select id="shift-platform"><option>Uber</option><option>Lyft</option><option>Amazon Flex</option><option>DoorDash</option><option>Instacart</option><option>Other</option></select></label>
+    <label>Platform<select id="shift-platform"><option>Uber</option><option>Lyft</option><option>Amazon Flex</option><option>DoorDash</option><option>Instacart</option><option>Spark Driver</option><option>Shipt Driver</option><option>Other</option></select></label>
     <p class="center" id="gps-status">GPS: not started</p>
     <p class="grey small center">Keep this app open with the screen on. A web app cannot reliably track while you use another app. If you do, use odometer mode below.</p>
   </div>
@@ -102,7 +102,7 @@
   <form class="card" id="income-form"><b>Add or edit income</b>
     <label>Date<input type="date" name="date" required></label>
     <label>Amount before any tax<input type="number" name="amount" min="0.01" step="0.01" required></label>
-    <label>Source<select name="source"><option>Uber</option><option>Lyft</option><option>Amazon Flex</option><option>DoorDash</option><option>Instacart</option><option>Cash</option><option>Other</option></select></label>
+    <label>Source<select name="source"><option>Uber</option><option>Lyft</option><option>Amazon Flex</option><option>DoorDash</option><option>Instacart</option><option>Spark Driver</option><option>Shipt Driver</option><option>Cash</option><option>Other</option></select></label>
     <label class="check"><input type="checkbox" name="isTip"> This amount is tips</label>
     <button class="btn btn-green">Save income</button>
   </form>
