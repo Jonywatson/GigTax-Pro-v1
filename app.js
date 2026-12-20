@@ -521,6 +521,21 @@ function downloadCalendar() {
   download('estimated-tax-dates.ics', 'text/calendar', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GigTax Pro//EN', ...events, 'END:VCALENDAR'].join('\r\n'));
 }
 
+async function importMonthly(file) {
+  try {
+    const result = MonthlyImport.build(await file.text(), data.records, Store.newId);
+    if (result.errors.length) { alert('Nothing was imported.\n\n' + result.errors.slice(0, 8).join('\n')); return; }
+    const skipNote = result.skipped.length ? '\n\nSkipped (already imported): ' + result.skipped.join(', ') : '';
+    if (!result.records.length) { alert('Nothing new to import.' + skipNote); return; }
+    const sum = (type, tip) => result.records.filter((r) => r.type === type && Boolean(r.isTip) === tip).reduce((t, r) => t + (r.amount ?? r.miles), 0);
+    const message = 'Add ' + result.records.length + ' records?\n\nEarnings ' + money(sum('income', false)) + '\nTips ' + money(sum('income', true))
+      + '\nMiles ' + sum('trip', false).toFixed(1) + '\nFees ' + money(sum('expense', false)) + skipNote;
+    if (!confirm(message)) return;
+    data.records.push(...result.records);
+    persist();
+  } catch (e) { alert('Import failed: ' + e.message); }
+}
+
 async function restoreBackup(file) {
   try {
     const restored = Store.parse(await file.text());
@@ -597,6 +612,8 @@ function init() {
     install: () => { if (installPrompt) installPrompt.prompt(); installPrompt = null; $('install-card').classList.add('hidden'); },
     backup: downloadBackup,
     restore: () => $('restore-file').click(),
+    'import-csv': () => $('import-file').click(),
+    'import-template': () => download('gigtax-monthly-template.csv', 'text/csv', MonthlyImport.TEMPLATE),
     erase: async () => {
       if (!confirm('Permanently erase all records and receipts on this device?')) return;
       pauseGPS();
@@ -614,6 +631,7 @@ function init() {
     else actions[target.dataset.action]();
   });
   $('restore-file').addEventListener('change', (e) => { if (e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value = ''; });
+  $('import-file').addEventListener('change', (e) => { if (e.target.files[0]) importMonthly(e.target.files[0]); e.target.value = ''; });
 
   $('odometer-form').addEventListener('submit', submitOdometer);
   $('check-start').addEventListener('input', readCheckFields);

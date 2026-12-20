@@ -1,7 +1,7 @@
 // GigTax Pro service worker: network first, cache as the offline fallback,
 // so users get rate and bug fixes as soon as they are online.
-const CACHE_NAME = 'gigtax-pro-v2';
-const FILES = ['./', 'index.html', 'style.css', 'tax-data.js', 'tax-engine.js', 'gps.js', 'store.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE_NAME = 'gigtax-pro-v3';
+const FILES = ['./', 'index.html', 'style.css', 'tax-data.js', 'tax-engine.js', 'gps.js', 'store.js', 'monthly-import.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(FILES)));

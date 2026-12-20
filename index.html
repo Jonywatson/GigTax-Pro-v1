@@ -107,6 +107,12 @@
     <button class="btn btn-green">Save income</button>
   </form>
   <p class="grey small pad">Enter W-2 pay on the Taxes tab.</p>
+  <div class="card"><b>📥 Import monthly summaries</b>
+    <p class="grey small">One row per month and platform: month, source, earnings, tips, miles, fees. Each month is added dated the last day of that month. Months already imported are skipped.</p>
+    <button class="btn btn-dark" data-action="import-template">Download blank template</button>
+    <button class="btn btn-green" data-action="import-csv">Choose CSV to import</button>
+    <input type="file" id="import-file" aria-label="Monthly summary CSV" accept=".csv,text/csv" class="hidden">
+  </div>
   <div class="card"><b>Income records</b><div id="income-list"></div></div>
 </section>
 
@@ -189,6 +195,7 @@
 <script src="tax-engine.js"></script>
 <script src="gps.js"></script>
 <script src="store.js"></script>
+<script src="monthly-import.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
