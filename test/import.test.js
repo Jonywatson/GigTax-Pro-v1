@@ -49,3 +49,8 @@ test('rows of all zeros are ignored, columns may be in any order, BOM and CRLF a
   assert.strictEqual(r.records.length, 1);
   assert.strictEqual(r.records[0].date, '2026-09-30');
 });
+
+test('an Excel workbook gets a clear message', () => {
+  const r = build('PK\x03\x04\x14\x00junk', [], id);
+  assert.match(r.errors[0], /Excel workbook/);
+});

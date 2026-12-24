@@ -45,6 +45,7 @@
 
   // existing: current records, used to skip months that were already imported.
   function build(text, existing, newId) {
+    if (/^PK\x03\x04/.test(String(text))) return { records: [], skipped: [], errors: ['This is an Excel workbook (.xlsx), not a CSV. In Excel choose File > Save As > CSV (Comma delimited), then import that file.'] };
     const table = parseCsv(text);
     const errors = [];
     if (!table.length) return { records: [], skipped: [], errors: ['The file is empty.'] };
